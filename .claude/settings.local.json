@@ -1,0 +1,42 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__sequential-thinking__sequentialthinking",
+      "mcp__filesystem__directory_tree",
+      "mcp__filesystem__list_directory_with_sizes",
+      "mcp__filesystem__read_text_file",
+      "Bash(flutter --version:*)",
+      "Bash(flutter create:*)",
+      "Bash(flutter pub get:*)",
+      "Bash(flutter analyze:*)",
+      "Bash(flutter build:*)",
+      "Bash(flutter doctor:*)",
+      "Bash(xcrun simctl:*)",
+      "Bash(open:*)",
+      "Bash(flutter run:*)",
+      "Bash(flutter clean:*)",
+      "Bash(rsync:*)",
+      "Bash(SRC=\"/Users/zhangtao/Library/CloudStorage/OneDrive-西湖大学/Obsidian/project2026/DigitalEgo\")",
+      "Bash(DST=~/Projects/DigitalEgo)",
+      "Bash(SRC=~/Projects/DigitalEgo/lib)",
+      "Bash(DST=\"/Users/zhangtao/Library/CloudStorage/OneDrive-西湖大学/Obsidian/project2026/DigitalEgo/lib\")",
+      "mcp__filesystem__list_directory",
+      "mcp__filesystem__list_allowed_directories",
+      "mcp__filesystem__search_files",
+      "Bash(pkill:*)",
+      "Bash(find:*)",
+      "Bash(dart run:*)",
+      "Bash(/Users/zhangtao/fvm/versions/stable/bin/flutter:*)",
+      "Bash(kill:*)",
+      "Bash(python3:*)",
+      "Bash(osascript:*)",
+      "WebSearch",
+      "WebFetch(domain:pub.dev)",
+      "mcp__context7__resolve-library-id",
+      "mcp__context7__query-docs",
+      "Bash(ps:*)",
+      "Bash(flutter pub add:*)",
+      "Bash(flutter test:*)"
+    ]
+  }
+}

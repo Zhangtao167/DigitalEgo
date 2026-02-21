@@ -1,0 +1,46 @@
+name: digital_ego
+description: "Digital Ego - Personal Digital Twin System"
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  # State management
+  provider: ^6.1.2
+  # Local storage
+  shared_preferences: ^2.3.4
+  # File operations
+  path_provider: ^2.1.5
+  path: ^1.9.1
+  # HTTP for API calls
+  http: ^1.2.2
+  dio: ^5.7.0
+  # UUID generation
+  uuid: ^4.5.1
+  # Image picker
+  image_picker: ^1.1.2
+  # File picker
+  file_picker: ^8.1.6
+  # JSON serialization
+  json_annotation: ^4.9.0
+  # Markdown rendering
+  flutter_markdown: ^0.7.6
+  # Intl for date formatting
+  intl: ^0.20.2
+  # PDF text extraction
+  read_pdf_text: ^0.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  json_serializable: ^6.9.4
+  build_runner: ^2.4.14
+
+flutter:
+  uses-material-design: true

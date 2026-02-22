@@ -40,9 +40,16 @@ class AgentRouter {
     final intentResult = await _intentAgent.execute(input);
     final intentName =
         intentResult.metadata['intent'] as String? ?? 'normalChat';
+    final confidence =
+        (intentResult.metadata['confidence'] as num?)?.toDouble() ?? 0.5;
     final intent = _mapStringToIntent(intentName);
 
-    // Step 2: Route to the appropriate agent
+    // Step 2: Low confidence → fallback to normal chat
+    if (confidence < 0.6 && intent != UserIntent.normalChat) {
+      return _handleNormalChat(input);
+    }
+
+    // Step 3: Route to the appropriate agent
     switch (intent) {
       case UserIntent.fileOperation:
         return _fileAgent.execute(input);

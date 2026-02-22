@@ -16,23 +16,23 @@ lib/
 ├── screens/               # UI screens
 │   ├── home_screen.dart   # Bottom nav + page routing
 │   ├── chat_screen.dart   # Chat UI with session mgmt, multi-modal input, @file ref, retry
-│   ├── schedule_screen.dart # Schedule management with reorderable items
+│   ├── schedule_screen.dart # Schedule management with reorderable items, time ranges
 │   ├── profile_screen.dart  # Dual-tab: Profile cards + File browser
-│   └── settings_screen.dart # API config, storage settings
+│   └── settings_screen.dart # API config, storage settings, connection test
 ├── providers/             # State management
 │   ├── settings_provider.dart  # API keys, storage path, ApiConfig equality
 │   ├── chat_provider.dart      # Chat sessions, messages, retry, cancel, persistent AgentRouter
 │   └── schedule_provider.dart  # Schedule data
 ├── agents/                # AI Agent system
 │   ├── base_agent.dart         # Base classes, enums, AgentInput/AgentResult
-│   ├── agent_router.dart       # Intent → Agent routing (auto-selects advanced agents)
+│   ├── agent_router.dart       # Intent → Agent routing (confidence check, auto-selects agents)
 │   ├── intent_agent.dart       # Intent recognition via LLM
-│   ├── file_agent.dart         # File CRUD operations
-│   ├── schedule_agent.dart     # Schedule management (basic)
+│   ├── file_agent.dart         # File CRUD operations (with directory delete safety)
+│   ├── schedule_agent.dart     # Schedule management (basic, time range support)
 │   ├── advanced_schedule_agent.dart # PDF parsing + smart schedule planning
 │   ├── knowledge_agent.dart    # Knowledge base QA (search files as context)
 │   ├── notes_agent.dart        # Auto notes from conversation
-│   ├── personal_info_agent.dart # Auto-update profile from conversation
+│   ├── personal_info_agent.dart # Auto-update profile (empty response guard)
 │   └── web_search_agent.dart   # Web search via Kimi tools or prompt-based
 ├── services/
 │   └── llm_service.dart   # LLM API wrapper (text + multi-modal, 60s timeout)
@@ -50,18 +50,33 @@ lib/
 9. Auto notes agent (start/stop note-taking from chat)
 10. Personal info agent (background auto-update profile from conversation)
 11. File operations agent (CRUD, save uploaded files)
-12. Schedule management agent (add/update/delete/query)
+12. Schedule management agent (add/update/delete/query, time ranges)
 13. Advanced schedule agent (PDF conference parsing + interest-based planning)
 14. Web search agent (Kimi $web_search tool + prompt fallback)
 15. Schedule auto-refresh after chat agent operations
 16. Attachments copied to session directory for persistence
-17. Profile screen: dual-tab (My Profile cards + Files browser), 8 profile categories with Markdown rendering, edit support
+17. Profile screen: dual-tab (My Profile cards + Files browser), 8 categories, Markdown rendering, edit
 18. Cancel loading button (abort stuck requests)
-19. Retry button for failed messages (re-sends last user message)
+19. Retry button for failed messages (re-sends last user message, error highlighting)
 20. Persistent AgentRouter across messages (preserves NotesAgent state)
 21. HTTP timeout (60s) on all LLM API calls
 22. Duplicate attachment prevention
 23. File existence check before navigation
+24. API connection test button in Settings (shows OK/error with details)
+25. Intent confidence check (< 0.6 → fallback to normal chat)
+26. FileAgent directory delete safety (requires explicit "folder" mention)
+27. PersonalInfoAgent empty response guard (prevents profile overwrite)
+28. Schedule date picker dynamic range (±3-5 years from now)
+29. Stable Dismissible keys for schedule items (prevents reorder bugs)
+30. KnowledgeAgent scan limit (max 200 files to prevent freeze)
+31. API key visibility toggle in Settings (show/hide)
+32. Base URL validation in Settings (Uri.tryParse check)
+33. Storage path warning banner in Chat (when not configured)
+34. Attachment filename preview (shows name instead of just extension)
+35. FileAgent path traversal prevention (canonicalize + storagePath check)
+36. ChatProvider session switch race condition guard
+37. PersonalInfoAgent enhanced no-op detection (common "no update" phrases)
+38. Attachment file size limit (20MB max, with SnackBar warning)
 
 ## Development Rules
 1. Analysis reports in Chinese, code/comments in English
@@ -91,11 +106,14 @@ cd ~/Projects/DigitalEgo && flutter test integration_test/extended_test.dart -d 
 ```
 
 ## Testing
-- **integration_test/app_test.dart**: 3 basic tests (page nav, create chat, settings)
-- **integration_test/full_test.dart**: 5 comprehensive tests (nav, Chinese chat+API, schedule add, session drawer, cancel loading)
-- **integration_test/extended_test.dart**: 4 extended tests (profile tabs, chat-schedule agent, settings details, schedule date nav)
+- **integration_test/app_test.dart**: Single walkthrough (page nav, profile tabs, settings, chat input, schedule nav)
+- **integration_test/full_test.dart**: Full walkthrough with API call (nav, Chinese chat + LLM response, drawer, schedule add)
+- **integration_test/extended_test.dart**: Extended walkthrough (profile, settings details, schedule nav, chat + cancel)
 - **test/quick_api_test.dart**: Direct Kimi API connectivity test
+- Tests use single-testWidgets pattern to avoid Flutter integration test state leak
+- All tests passing as of Feb 2026
 
 ## Known Issues
 - OneDrive path contains Chinese chars (西湖大学) which breaks Xcode CodeSign
 - Must build from ~/Projects/DigitalEgo instead
+- After `flutter clean`, need `flutter pub get` to regenerate Generated.xcconfig

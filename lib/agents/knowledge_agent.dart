@@ -122,6 +122,9 @@ class KnowledgeBaseAgent extends BaseAgent {
         final ext = p.extension(entity.path).toLowerCase();
         if (!_textExtensions.contains(ext)) continue;
 
+        // Limit total files scanned to prevent freezing
+        if (candidates.length >= 200) break;
+
         // Score file by name and content match
         final fileName = p.basename(entity.path).toLowerCase();
         double score = 0;

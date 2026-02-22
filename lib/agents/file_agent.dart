@@ -56,6 +56,15 @@ Rules:
     }
   }
 
+  /// Validate that a path is within the allowed storage directory
+  bool _isPathSafe(String filePath, String storagePath) {
+    if (filePath.isEmpty || storagePath.isEmpty) return false;
+    final canonical = p.canonicalize(filePath);
+    final storageCanonical = p.canonicalize(storagePath);
+    return canonical.startsWith('$storageCanonical/') ||
+        canonical == storageCanonical;
+  }
+
   Future<AgentResult> _executeFileAction(
       String response, AgentInput input) async {
     try {
@@ -71,6 +80,21 @@ Rules:
       final content = json['content'] as String? ?? '';
       final newPath = json['new_path'] as String?;
       final message = json['message'] as String? ?? 'Done.';
+
+      // Security: validate paths are within storage directory
+      if (filePath.isNotEmpty && !_isPathSafe(filePath, input.storagePath)) {
+        return AgentResult(
+          message: 'Security: file path must be within your storage directory.',
+        );
+      }
+      if (newPath != null &&
+          newPath.isNotEmpty &&
+          !_isPathSafe(newPath, input.storagePath)) {
+        return AgentResult(
+          message:
+              'Security: destination path must be within your storage directory.',
+        );
+      }
 
       switch (action) {
         case 'create':
@@ -120,12 +144,26 @@ Rules:
 
         case 'delete':
           if (filePath.isNotEmpty) {
-            final entity = FileSystemEntity.typeSync(filePath) ==
-                    FileSystemEntityType.directory
-                ? Directory(filePath)
-                : File(filePath);
+            final isDirectory = FileSystemEntity.typeSync(filePath) ==
+                    FileSystemEntityType.directory;
+            final entity = isDirectory ? Directory(filePath) : File(filePath);
             if (await entity.exists()) {
-              await entity.delete(recursive: true);
+              // Safety: refuse to delete directories unless user explicitly mentioned it
+              if (isDirectory) {
+                final msg = input.userMessage.toLowerCase();
+                final explicitDir = msg.contains('folder') ||
+                    msg.contains('directory') ||
+                    msg.contains('文件夹') ||
+                    msg.contains('目录');
+                if (!explicitDir) {
+                  return AgentResult(
+                    message:
+                        'Safety check: `$filePath` is a directory. '
+                        'Please explicitly mention "folder" or "directory" to confirm deletion.',
+                  );
+                }
+              }
+              await entity.delete(recursive: isDirectory);
               return AgentResult(
                 message: '$message\n\n🗑️ Deleted: `$filePath`',
                 action: AgentAction(

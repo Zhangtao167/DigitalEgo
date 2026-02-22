@@ -269,8 +269,11 @@ class ChatProvider extends ChangeNotifier {
     final file = File(_messagesFile(sessionId));
     if (await file.exists()) {
       final List<dynamic> list = jsonDecode(await file.readAsString());
+      // Guard: only update if this session is still the current one
+      if (_currentSession?.id != sessionId) return;
       _messages = list.map((e) => ChatMessage.fromJson(e)).toList();
     } else {
+      if (_currentSession?.id != sessionId) return;
       _messages = [];
     }
   }

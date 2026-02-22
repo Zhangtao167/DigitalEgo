@@ -109,7 +109,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Widget _buildScheduleItem(
       BuildContext context, ScheduleProvider schedule, ScheduleItem item, int index) {
     return Dismissible(
-      key: ValueKey('schedule_item_$index'),
+      key: ValueKey('schedule_${item.title}_${item.time}_$index'),
       direction: DismissDirection.endToStart,
       background: Container(
         alignment: Alignment.centerRight,
@@ -184,8 +184,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     final picked = await showDatePicker(
       context: context,
       initialDate: schedule.selectedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
+      firstDate: DateTime.now().subtract(const Duration(days: 365 * 3)),
+      lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
     );
     if (picked != null) {
       schedule.selectDate(picked);

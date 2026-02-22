@@ -46,6 +46,7 @@ Schedule file format (markdown):
 
 - [ ] **HH:MM** Task title 📍Location
   - Description
+- [ ] **09:00-10:30** Multi-hour event 📍Room
 - [x] **HH:MM** Completed task
 
 Rules:
@@ -55,7 +56,8 @@ Rules:
 - For "complete": mark items as [x]
 - For "query": just return current schedule info, schedule_content can be empty
 - Always include the full file content in schedule_content (not just the changed items)
-- Use 24-hour time format''';
+- Use 24-hour time format
+- For events with duration, use range format: **09:00-10:30**''';
 
     try {
       final messages = <Map<String, String>>[];

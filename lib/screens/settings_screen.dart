@@ -1,9 +1,18 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/settings_provider.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  String? _testingConfigId;
 
   @override
   Widget build(BuildContext context) {
@@ -94,47 +103,68 @@ class SettingsScreen extends StatelessWidget {
 
     return Column(
       children: settings.apiConfigs.map((config) {
+        final isTesting = _testingConfigId == config.id;
         return Card(
-          child: ListTile(
-            leading: Icon(
-              Icons.api,
-              color: config.isActive
-                  ? Theme.of(context).colorScheme.primary
-                  : null,
-            ),
-            title: Text(config.providerName),
-            subtitle: Text(
-              '${config.modelName} ${config.isActive ? "(Active)" : ""}',
-            ),
-            trailing: PopupMenuButton<String>(
-              onSelected: (value) {
-                switch (value) {
-                  case 'activate':
-                    settings.setActiveApi(config.id);
-                    break;
-                  case 'edit':
-                    _showEditApiDialog(context, settings, config);
-                    break;
-                  case 'delete':
-                    settings.removeApiConfig(config.id);
-                    break;
-                }
-              },
-              itemBuilder: (context) => [
-                const PopupMenuItem(
-                  value: 'activate',
-                  child: Text('Set as Active'),
+          child: Column(
+            children: [
+              ListTile(
+                leading: Icon(
+                  Icons.api,
+                  color: config.isActive
+                      ? Theme.of(context).colorScheme.primary
+                      : null,
                 ),
-                const PopupMenuItem(
-                  value: 'edit',
-                  child: Text('Edit'),
+                title: Text(config.providerName),
+                subtitle: Text(
+                  '${config.modelName} ${config.isActive ? "(Active)" : ""}',
                 ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Text('Delete'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isTesting)
+                      const SizedBox(
+                        width: 20, height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    else
+                      IconButton(
+                        icon: const Icon(Icons.wifi_tethering, size: 20),
+                        tooltip: 'Test Connection',
+                        onPressed: () => _testApiConnection(context, config),
+                      ),
+                    PopupMenuButton<String>(
+                      onSelected: (value) {
+                        switch (value) {
+                          case 'activate':
+                            settings.setActiveApi(config.id);
+                            break;
+                          case 'edit':
+                            _showEditApiDialog(context, settings, config);
+                            break;
+                          case 'delete':
+                            settings.removeApiConfig(config.id);
+                            break;
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: 'activate',
+                          child: Text('Set as Active'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'edit',
+                          child: Text('Edit'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       }).toList(),
@@ -164,6 +194,106 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _testApiConnection(BuildContext context, ApiConfig config) async {
+    setState(() => _testingConfigId = config.id);
+
+    try {
+      final isGemini = config.baseUrl.contains('generativelanguage.googleapis.com');
+      final client = HttpClient();
+      client.connectionTimeout = const Duration(seconds: 15);
+
+      try {
+        HttpClientRequest request;
+        if (isGemini) {
+          final url =
+              '${config.baseUrl}/models/${config.modelName}:generateContent?key=${config.apiKey}';
+          request = await client.postUrl(Uri.parse(url));
+          request.headers.set('Content-Type', 'application/json');
+          request.add(utf8.encode(jsonEncode({
+            'contents': [
+              {
+                'parts': [
+                  {'text': 'Hi'}
+                ]
+              }
+            ],
+            'generationConfig': {'maxOutputTokens': 10},
+          })));
+        } else {
+          request = await client.postUrl(
+            Uri.parse('${config.baseUrl}/chat/completions'),
+          );
+          request.headers.set('Content-Type', 'application/json');
+          request.headers.set('Authorization', 'Bearer ${config.apiKey}');
+          request.add(utf8.encode(jsonEncode({
+            'model': config.modelName,
+            'messages': [
+              {'role': 'user', 'content': 'Hi'}
+            ],
+            'max_tokens': 10,
+          })));
+        }
+
+        final response =
+            await request.close().timeout(const Duration(seconds: 15));
+
+        if (!context.mounted) return;
+        if (response.statusCode == 200) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('${config.providerName}: Connection OK'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        } else {
+          final body = await response.transform(utf8.decoder).join();
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('${config.providerName}: Error ${response.statusCode}'),
+              backgroundColor: Colors.red,
+              action: SnackBarAction(
+                label: 'Details',
+                textColor: Colors.white,
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => AlertDialog(
+                      title: const Text('API Error'),
+                      content: SelectableText(body.length > 500
+                          ? body.substring(0, 500)
+                          : body),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('OK'),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+        }
+      } finally {
+        client.close();
+      }
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${config.providerName}: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+
+    if (mounted) {
+      setState(() => _testingConfigId = null);
+    }
   }
 
   void _showStoragePathDialog(
@@ -219,6 +349,7 @@ class SettingsScreen extends StatelessWidget {
         TextEditingController(text: existing?.modelName ?? '');
 
     String selectedProvider = existing?.providerName ?? 'Custom';
+    bool obscureApiKey = true;
     final providers = [
       'OpenAI',
       'Anthropic',
@@ -311,11 +442,18 @@ class SettingsScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 TextField(
                   controller: apiKeyController,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'API Key',
-                    border: OutlineInputBorder(),
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(obscureApiKey
+                          ? Icons.visibility_off
+                          : Icons.visibility),
+                      onPressed: () =>
+                          setDialogState(() => obscureApiKey = !obscureApiKey),
+                    ),
                   ),
-                  obscureText: true,
+                  obscureText: obscureApiKey,
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -345,6 +483,16 @@ class SettingsScreen extends StatelessWidget {
                     modelController.text.trim().isEmpty) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Please fill all fields')),
+                  );
+                  return;
+                }
+
+                // Validate URL format
+                final url = Uri.tryParse(urlController.text.trim());
+                if (url == null || !url.hasScheme || !url.host.contains('.')) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                        content: Text('Invalid URL. Use format: https://api.example.com/v1')),
                   );
                   return;
                 }

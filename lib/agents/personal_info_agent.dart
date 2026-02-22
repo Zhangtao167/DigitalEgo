@@ -197,6 +197,20 @@ Return ONLY the updated markdown content, nothing else:''';
       maxTokens: 2048,
     );
 
-    return response.trim();
+    final result = response.trim();
+    // Guard: never overwrite with empty/trivial/no-op content
+    if (result.isEmpty || result.length < 10) {
+      return existingContent.isNotEmpty ? existingContent : null;
+    }
+    final lower = result.toLowerCase();
+    const noOpPhrases = [
+      'no update', 'no change', 'no new', 'already up to date',
+      'nothing to update', 'no modification', 'unchanged',
+      '没有更新', '无需更新', '没有新', '无变化', '已是最新',
+    ];
+    if (result.length < 50 && noOpPhrases.any((p) => lower.contains(p))) {
+      return existingContent.isNotEmpty ? existingContent : null;
+    }
+    return result;
   }
 }

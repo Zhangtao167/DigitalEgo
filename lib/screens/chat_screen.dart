@@ -295,13 +295,28 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _pickFile() async {
     final result = await FilePicker.platform.pickFiles(allowMultiple: true);
     if (result != null) {
+      const maxSizeBytes = 20 * 1024 * 1024; // 20 MB
+      final tooLarge = <String>[];
       setState(() {
-        for (final path in result.paths.whereType<String>()) {
+        for (final file in result.files) {
+          final path = file.path;
+          if (path == null) continue;
+          if ((file.size) > maxSizeBytes) {
+            tooLarge.add(file.name);
+            continue;
+          }
           if (!_pendingAttachments.contains(path)) {
             _pendingAttachments.add(path);
           }
         }
       });
+      if (tooLarge.isNotEmpty && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Skipped (>20MB): ${tooLarge.join(", ")}'),
+          ),
+        );
+      }
     }
   }
 
@@ -450,11 +465,30 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final hasStorage = context.watch<SettingsProvider>().storagePath.isNotEmpty;
     return Scaffold(
       appBar: _buildAppBar(),
       drawer: _buildSessionDrawer(),
       body: Column(
         children: [
+          if (!hasStorage)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              color: Colors.orange.shade100,
+              child: Row(
+                children: [
+                  const Icon(Icons.warning_amber, color: Colors.orange, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Storage path not configured. Please set it in Settings.',
+                      style: TextStyle(fontSize: 13, color: Colors.orange.shade900),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Expanded(child: _buildMessageList()),
           if (_pendingAttachments.isNotEmpty) _buildAttachmentPreview(),
           CompositedTransformTarget(
@@ -903,17 +937,22 @@ class _ChatScreenState extends State<ChatScreen> {
                         color: Theme.of(context).colorScheme.surfaceContainer,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(_getFileIcon(p.basename(path)), size: 24),
-                          const SizedBox(height: 2),
-                          Text(
-                            p.extension(path).toUpperCase().replaceFirst('.', ''),
-                            style: const TextStyle(fontSize: 9),
-                            maxLines: 1,
-                          ),
-                        ],
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(_getFileIcon(p.basename(path)), size: 20),
+                            const SizedBox(height: 2),
+                            Text(
+                              p.basenameWithoutExtension(path),
+                              style: const TextStyle(fontSize: 8),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   // Remove button

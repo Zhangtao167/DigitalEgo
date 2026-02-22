@@ -120,53 +120,62 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       onDismissed: (_) => schedule.removeItem(index),
       child: Card(
         margin: const EdgeInsets.only(bottom: 8),
-        child: ListTile(
-          leading: Checkbox(
-            value: item.isCompleted,
-            onChanged: (_) => schedule.toggleItemComplete(index),
-          ),
-          title: Text(
-            item.title,
-            style: item.isCompleted
-                ? const TextStyle(decoration: TextDecoration.lineThrough)
-                : null,
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (item.time != null && item.time!.isNotEmpty)
-                Row(
-                  children: [
-                    Icon(Icons.access_time,
-                        size: 14,
-                        color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 4),
-                    Text(item.time!),
-                  ],
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => _showItemDetailScreen(context, item, index),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: Row(
+              children: [
+                Checkbox(
+                  value: item.isCompleted,
+                  onChanged: (_) => schedule.toggleItemComplete(index),
                 ),
-              if (item.location != null && item.location!.isNotEmpty)
-                Row(
-                  children: [
-                    Icon(Icons.location_on,
-                        size: 14,
-                        color: Theme.of(context).colorScheme.primary),
-                    const SizedBox(width: 4),
-                    Text(item.location!),
-                  ],
-                ),
-              if (item.description != null && item.description!.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    item.description!,
-                    style: Theme.of(context).textTheme.bodySmall,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        style: item.isCompleted
+                            ? const TextStyle(decoration: TextDecoration.lineThrough)
+                            : const TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                      if (item.time != null && item.time!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Row(
+                            children: [
+                              Icon(Icons.access_time,
+                                  size: 14,
+                                  color: Theme.of(context).colorScheme.primary),
+                              const SizedBox(width: 4),
+                              Text(item.time!, style: const TextStyle(fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                      if (item.location != null && item.location!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Row(
+                            children: [
+                              Icon(Icons.location_on,
+                                  size: 14,
+                                  color: Theme.of(context).colorScheme.primary),
+                              const SizedBox(width: 4),
+                              Text(item.location!, style: const TextStyle(fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-            ],
-          ),
-          trailing: IconButton(
-            icon: const Icon(Icons.edit, size: 20),
-            onPressed: () => _showEditItemDialog(context, item, index),
+                Icon(Icons.chevron_right,
+                    size: 20,
+                    color: Theme.of(context).colorScheme.outline),
+                const SizedBox(width: 8),
+              ],
+            ),
           ),
         ),
       ),
@@ -194,11 +203,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   void _showAddItemDialog(BuildContext context) {
     _showItemFormDialog(context, null, null);
-  }
-
-  void _showEditItemDialog(
-      BuildContext context, ScheduleItem item, int index) {
-    _showItemFormDialog(context, item, index);
   }
 
   void _showItemFormDialog(
@@ -296,6 +300,300 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               Navigator.pop(ctx);
             },
             child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showItemDetailScreen(
+      BuildContext context, ScheduleItem item, int index) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _ScheduleDetailScreen(
+          item: item,
+          index: index,
+          onSave: (updatedItem) {
+            context.read<ScheduleProvider>().updateItem(index, updatedItem);
+          },
+          onDelete: () {
+            context.read<ScheduleProvider>().removeItem(index);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Detail screen for viewing and editing a schedule item
+class _ScheduleDetailScreen extends StatefulWidget {
+  final ScheduleItem item;
+  final int index;
+  final void Function(ScheduleItem) onSave;
+  final VoidCallback onDelete;
+
+  const _ScheduleDetailScreen({
+    required this.item,
+    required this.index,
+    required this.onSave,
+    required this.onDelete,
+  });
+
+  @override
+  State<_ScheduleDetailScreen> createState() => _ScheduleDetailScreenState();
+}
+
+class _ScheduleDetailScreenState extends State<_ScheduleDetailScreen> {
+  late TextEditingController _titleController;
+  late TextEditingController _timeController;
+  late TextEditingController _locationController;
+  late TextEditingController _descController;
+  bool _isEditing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _titleController = TextEditingController(text: widget.item.title);
+    _timeController = TextEditingController(text: widget.item.time ?? '');
+    _locationController =
+        TextEditingController(text: widget.item.location ?? '');
+    _descController =
+        TextEditingController(text: widget.item.description ?? '');
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _timeController.dispose();
+    _locationController.dispose();
+    _descController.dispose();
+    super.dispose();
+  }
+
+  void _saveChanges() {
+    final title = _titleController.text.trim();
+    if (title.isEmpty) return;
+
+    final updatedItem = ScheduleItem(
+      title: title,
+      time: _timeController.text.trim(),
+      location: _locationController.text.trim(),
+      description: _descController.text.trim(),
+      isCompleted: widget.item.isCompleted,
+    );
+    widget.onSave(updatedItem);
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Edit Item' : 'Schedule Detail'),
+        actions: [
+          if (!_isEditing)
+            IconButton(
+              icon: const Icon(Icons.edit),
+              tooltip: 'Edit',
+              onPressed: () => setState(() => _isEditing = true),
+            ),
+          if (_isEditing) ...[
+            IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: 'Cancel',
+              onPressed: () => setState(() {
+                _titleController.text = widget.item.title;
+                _timeController.text = widget.item.time ?? '';
+                _locationController.text = widget.item.location ?? '';
+                _descController.text = widget.item.description ?? '';
+                _isEditing = false;
+              }),
+            ),
+            IconButton(
+              icon: const Icon(Icons.save),
+              tooltip: 'Save',
+              onPressed: _saveChanges,
+            ),
+          ],
+          if (!_isEditing)
+            IconButton(
+              icon: Icon(Icons.delete,
+                  color: Theme.of(context).colorScheme.error),
+              tooltip: 'Delete',
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: const Text('Delete Item'),
+                    content: const Text('Delete this schedule item?'),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: const Text('Cancel'),
+                      ),
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor:
+                              Theme.of(context).colorScheme.error,
+                        ),
+                        onPressed: () {
+                          widget.onDelete();
+                          Navigator.pop(ctx); // close dialog
+                          Navigator.pop(context); // close detail screen
+                        },
+                        child: const Text('Delete'),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
+      body: _isEditing ? _buildEditView() : _buildDetailView(),
+    );
+  }
+
+  Widget _buildDetailView() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Title
+          Text(
+            widget.item.title,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  decoration: widget.item.isCompleted
+                      ? TextDecoration.lineThrough
+                      : null,
+                ),
+          ),
+          const SizedBox(height: 16),
+          // Status
+          Row(
+            children: [
+              Icon(
+                widget.item.isCompleted
+                    ? Icons.check_circle
+                    : Icons.radio_button_unchecked,
+                color: widget.item.isCompleted ? Colors.green : Colors.grey,
+              ),
+              const SizedBox(width: 8),
+              Text(widget.item.isCompleted ? 'Completed' : 'Pending'),
+            ],
+          ),
+          const SizedBox(height: 16),
+          // Time
+          if (widget.item.time != null && widget.item.time!.isNotEmpty) ...[
+            _buildInfoRow(
+              Icons.access_time,
+              'Time',
+              widget.item.time!,
+            ),
+            const SizedBox(height: 12),
+          ],
+          // Location
+          if (widget.item.location != null &&
+              widget.item.location!.isNotEmpty) ...[
+            _buildInfoRow(
+              Icons.location_on,
+              'Location',
+              widget.item.location!,
+            ),
+            const SizedBox(height: 12),
+          ],
+          // Description
+          if (widget.item.description != null &&
+              widget.item.description!.isNotEmpty) ...[
+            const Divider(height: 32),
+            Text(
+              'Description',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              widget.item.description!,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInfoRow(IconData icon, String label, String value) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
+        const SizedBox(width: 12),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.outline,
+                    )),
+            Text(value, style: Theme.of(context).textTheme.bodyLarge),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEditView() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          TextField(
+            controller: _titleController,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Title *',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _timeController,
+            decoration: InputDecoration(
+              labelText: 'Time',
+              hintText: 'e.g., 09:00-10:00',
+              border: const OutlineInputBorder(),
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.access_time),
+                onPressed: () async {
+                  final time = await showTimePicker(
+                    context: context,
+                    initialTime: TimeOfDay.now(),
+                  );
+                  if (time != null && mounted) {
+                    _timeController.text = time.format(context);
+                  }
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _locationController,
+            decoration: const InputDecoration(
+              labelText: 'Location',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _descController,
+            maxLines: 5,
+            decoration: const InputDecoration(
+              labelText: 'Description',
+              border: OutlineInputBorder(),
+            ),
           ),
         ],
       ),

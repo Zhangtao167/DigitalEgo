@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/chat_provider.dart';
 import 'providers/schedule_provider.dart';
+import 'services/llm_service.dart';
 import 'screens/home_screen.dart';
 
 void main() {
@@ -17,7 +18,18 @@ class DigitalEgoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => SettingsProvider()..init()),
+        ChangeNotifierProvider(create: (_) {
+          final settings = SettingsProvider()..init();
+          // Wire token usage tracking
+          LlmService.onTokenUsage = (usage) {
+            settings.addTokenUsage(
+              promptTokens: usage.promptTokens,
+              completionTokens: usage.completionTokens,
+              totalTokens: usage.totalTokens,
+            );
+          };
+          return settings;
+        }),
         ChangeNotifierProvider(create: (_) => ChatProvider()),
         ChangeNotifierProvider(create: (_) => ScheduleProvider()),
       ],

@@ -101,21 +101,23 @@ class DaySchedule {
   factory DaySchedule.fromMarkdown(DateTime date, String content) {
     final lines = content.split('\n');
     final items = <ScheduleItem>[];
-    String? pendingDescription;
 
     for (final line in lines) {
       final trimmed = line.trimLeft();
       if (trimmed.startsWith('# ') || trimmed.isEmpty) continue;
       if (trimmed.startsWith('No schedule')) continue;
 
-      if (trimmed.startsWith('- [') || trimmed.startsWith('- ')) {
-        if (pendingDescription != null && items.isNotEmpty) {
-          items.last.description = pendingDescription;
-          pendingDescription = null;
+      // Indented lines (start with spaces + "- ") are descriptions of the previous item
+      final isIndented = line.startsWith('  ') && trimmed.startsWith('- ');
+      if (isIndented && items.isNotEmpty) {
+        final desc = trimmed.substring(2).trim();
+        if (items.last.description != null && items.last.description!.isNotEmpty) {
+          items.last.description = '${items.last.description!}\n$desc';
+        } else {
+          items.last.description = desc;
         }
+      } else if (trimmed.startsWith('- [') || trimmed.startsWith('- ')) {
         items.add(ScheduleItem.fromMarkdownLine(trimmed));
-      } else if (trimmed.startsWith('  - ') && items.isNotEmpty) {
-        items.last.description = trimmed.substring(4).trim();
       }
     }
 

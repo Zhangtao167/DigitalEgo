@@ -69,17 +69,112 @@ class MultiModalMessage {
   bool get hasImages => parts.any((p) => p.type == 'image');
 }
 
+/// Token usage data from an API call
+class TokenUsage {
+  final int promptTokens;
+  final int completionTokens;
+  final int totalTokens;
+
+  TokenUsage({
+    required this.promptTokens,
+    required this.completionTokens,
+    required this.totalTokens,
+  });
+}
+
+/// Callback for reporting token usage
+typedef TokenUsageCallback = void Function(TokenUsage usage);
+
 class LlmService {
   final ApiConfig config;
   static const _timeout = Duration(seconds: 60);
 
+  /// Optional callback to report token usage after each API call
+  static TokenUsageCallback? onTokenUsage;
+
   LlmService(this.config);
+
+  /// Get the vision-capable model name for this provider.
+  /// Returns null if the provider doesn't support vision.
+  static String? getVisionModel(ApiConfig config) {
+    final provider = config.providerName;
+    final model = config.modelName;
+
+    switch (provider) {
+      case 'Google':
+        // Gemini models natively support vision
+        return model;
+      case 'OpenAI':
+        // GPT-4o, GPT-4-turbo, GPT-4o-mini support vision natively
+        if (model.contains('gpt-4') || model.contains('gpt-4o')) return model;
+        // Fallback to gpt-4o-mini for older models
+        return 'gpt-4o-mini';
+      case 'Anthropic':
+        // Claude 3+ models support vision natively
+        return model;
+      case 'Moonshot':
+        // Moonshot needs vision-preview model, auto NOT supported
+        if (model.contains('vision')) return model;
+        // Auto-switch to vision model, match context size
+        if (model.contains('128k')) return 'moonshot-v1-128k-vision-preview';
+        if (model.contains('32k')) return 'moonshot-v1-32k-vision-preview';
+        return 'moonshot-v1-8k-vision-preview';
+      case 'Qwen':
+        // Qwen VL models
+        if (model.contains('vl')) return model;
+        return 'qwen-vl-plus';
+      case 'Zhipu':
+        // GLM-4V for vision
+        if (model.contains('4v') || model.contains('vision')) return model;
+        return 'glm-4v';
+      case 'DeepSeek':
+        // DeepSeek doesn't have reliable vision API yet
+        return null;
+      default:
+        // Custom providers: assume model supports vision if name contains vision/vl
+        if (model.contains('vision') || model.contains('vl')) return model;
+        return null;
+    }
+  }
+
+  /// Check if this provider supports multi-modal vision input
+  static bool supportsMultiModal(ApiConfig config) {
+    return getVisionModel(config) != null;
+  }
 
   /// Create an HttpClient with timeout settings
   HttpClient _createClient() {
     final client = HttpClient();
     client.connectionTimeout = _timeout;
     return client;
+  }
+
+  /// Parse and report token usage from API response JSON
+  void _reportUsage(Map<String, dynamic> json) {
+    if (onTokenUsage == null) return;
+    try {
+      // OpenAI-compatible format
+      final usage = json['usage'] as Map<String, dynamic>?;
+      if (usage != null) {
+        onTokenUsage!(TokenUsage(
+          promptTokens: (usage['prompt_tokens'] as num?)?.toInt() ?? 0,
+          completionTokens: (usage['completion_tokens'] as num?)?.toInt() ?? 0,
+          totalTokens: (usage['total_tokens'] as num?)?.toInt() ?? 0,
+        ));
+        return;
+      }
+      // Gemini format
+      final meta = json['usageMetadata'] as Map<String, dynamic>?;
+      if (meta != null) {
+        onTokenUsage!(TokenUsage(
+          promptTokens: (meta['promptTokenCount'] as num?)?.toInt() ?? 0,
+          completionTokens: (meta['candidatesTokenCount'] as num?)?.toInt() ?? 0,
+          totalTokens: (meta['totalTokenCount'] as num?)?.toInt() ?? 0,
+        ));
+      }
+    } catch (_) {
+      // Ignore parse errors for usage - not critical
+    }
   }
 
   /// Send text-only messages to the LLM
@@ -102,13 +197,31 @@ class LlmService {
     }
   }
 
-  /// Send multi-modal messages (text + images) to the LLM
+  /// Send multi-modal messages (text + images) to the LLM.
+  /// Automatically uses the correct vision model for the provider.
   Future<String> chatMultiModal(
     List<MultiModalMessage> messages, {
     String? systemPrompt,
     int maxTokens = 4096,
     double temperature = 0.7,
   }) async {
+    final visionModel = getVisionModel(config);
+    if (visionModel == null) {
+      throw Exception(
+          '${config.providerName} does not support image analysis. '
+          'Please use Google, OpenAI, Anthropic, Moonshot, or Qwen.');
+    }
+
+    // Create a temporary config with the vision model
+    final visionConfig = ApiConfig(
+      id: config.id,
+      providerName: config.providerName,
+      baseUrl: config.baseUrl,
+      apiKey: config.apiKey,
+      modelName: visionModel,
+      isActive: config.isActive,
+    );
+
     if (config.providerName == 'Google') {
       return _callGeminiMultiModal(messages,
           systemPrompt: systemPrompt,
@@ -118,7 +231,8 @@ class LlmService {
       return _callOpenAiMultiModal(messages,
           systemPrompt: systemPrompt,
           maxTokens: maxTokens,
-          temperature: temperature);
+          temperature: temperature,
+          modelOverride: visionConfig.modelName);
     }
   }
 
@@ -168,6 +282,7 @@ class LlmService {
 
       if (response.statusCode == 200) {
         final json = jsonDecode(responseBody);
+        _reportUsage(json);
         final candidates = json['candidates'] as List<dynamic>?;
         if (candidates != null && candidates.isNotEmpty) {
           final parts = candidates[0]['content']['parts'] as List<dynamic>;
@@ -242,6 +357,7 @@ class LlmService {
 
       if (response.statusCode == 200) {
         final json = jsonDecode(responseBody);
+        _reportUsage(json);
         final candidates = json['candidates'] as List<dynamic>?;
         if (candidates != null && candidates.isNotEmpty) {
           final parts = candidates[0]['content']['parts'] as List<dynamic>;
@@ -297,6 +413,7 @@ class LlmService {
 
       if (response.statusCode == 200) {
         final json = jsonDecode(responseBody);
+        _reportUsage(json);
         if (json['choices'] != null && json['choices'].isNotEmpty) {
           return json['choices'][0]['message']['content'] as String;
         }
@@ -320,6 +437,7 @@ class LlmService {
     String? systemPrompt,
     int maxTokens = 4096,
     double temperature = 0.7,
+    String? modelOverride,
   }) async {
     final url = '${config.baseUrl}/chat/completions';
     final client = _createClient();
@@ -378,7 +496,7 @@ class LlmService {
       }
 
       final body = jsonEncode({
-        'model': config.modelName,
+        'model': modelOverride ?? config.modelName,
         'messages': msgList,
         'max_tokens': maxTokens,
         'temperature': temperature,
@@ -390,6 +508,7 @@ class LlmService {
 
       if (response.statusCode == 200) {
         final json = jsonDecode(responseBody);
+        _reportUsage(json);
         if (json['choices'] != null && json['choices'].isNotEmpty) {
           return json['choices'][0]['message']['content'] as String;
         }

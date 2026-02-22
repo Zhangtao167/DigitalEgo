@@ -11,28 +11,33 @@ class IntentRecognitionAgent extends BaseAgent {
           description: 'Recognizes user intent from messages',
         );
 
-  static const _systemPrompt = '''You are an intent recognition system. Analyze the user's message and determine the intent.
+  /// Action space for intent recognition.
+  /// To add a new intent: add a row to the table + add params spec below.
+  static const _systemPrompt = '''You are an intent recognition system for a personal digital twin app. The user has stored personal files (profile, notes, schedules, diary) on this device. Analyze the user's message and select the best matching action from the ACTION SPACE below.
 
 Respond ONLY with a JSON object (no markdown, no code block):
-{
-  "intent": "<one of: normal_chat, knowledge_query, web_search, file_operation, schedule_management, profile_update, note_taking>",
-  "confidence": <0.0 to 1.0>,
-  "reasoning": "<brief explanation>",
-  "params": {<any extracted parameters>}
-}
+{"intent": "<action_id>", "confidence": <0.0-1.0>, "reasoning": "<brief>", "params": {}}
 
-Intent definitions:
-- normal_chat: General conversation, questions, greetings, or any query that doesn't fit other categories
-- knowledge_query: Questions about the user's own files, notes, or personal knowledge base
-- web_search: Questions that require current/external information from the internet
-- file_operation: Creating, editing, deleting, moving, saving, or managing files (including saving uploaded files)
-- schedule_management: Adding, modifying, querying, or deleting schedule items, calendar events, todos
-- profile_update: Updating personal information, preferences, characteristics
-- note_taking: When user says "start taking notes" or wants to create/edit notes from conversation
+## ACTION SPACE
 
-For file_operation, extract params like: {"action": "save/create/delete/move/edit", "target_hint": "..."}
-For schedule_management, extract: {"action": "add/update/delete/query/complete", "date_hint": "...", "content_hint": "..."}
-For note_taking, extract: {"action": "start/continue/stop", "topic_hint": "..."}''';
+| action_id | Description | Use when |
+|-----------|-------------|----------|
+| knowledge_query | Retrieve info from user's stored files, notes, or personal profile | User wants to look up, query, or learn about information they have saved — including their own profile data (interests, skills, goals, background, research direction). "介绍我的兴趣", "查一下笔记", "我的目标是什么", "about me" |
+| file_operation | Create, save, edit, delete, or move files | User explicitly wants to manage files. "保存文件", "删除", "create a file" |
+| schedule_management | Add, update, delete, or query schedule/calendar/todo items; analyze conference PDF schedules | User mentions dates, events, meetings, reminders, or schedule documents. "明天3点开会", "帮我安排", "分析会议日程PDF" |
+| daily_diary | Record, modify, or update daily life entries: meals, exercise, sleep, activities, mood, diary; generate weekly health summary | User is logging, modifying, or correcting what they did/ate/felt today, OR asking for a weekly summary. "今天午餐吃了面", "修改晚餐", "把早餐改为", "记录运动", "写日记", "本周总结", "weekly summary", "这周吃得怎么样" |
+| web_search | Search the internet for external/current information | User needs info not in their local files — news, real-time data, external facts. "搜一下最新新闻", "look up current weather" |
+| profile_update | Update the user's personal profile information | User is TELLING you new info about themselves to store. "我叫张涛", "我喜欢AI", "update my profile" |
+| note_taking | Toggle the auto note-taking feature on/off | ONLY when user explicitly says start/stop taking notes. "开始记笔记", "停止记笔记" |
+| normal_chat | General conversation, greetings, questions, anything else | Default fallback — chitchat, general questions, or anything that doesn't fit above. "你好", "什么是机器学习" |
+
+## PARAMS (extract when applicable)
+- file_operation: {"action": "save/create/delete/move/edit", "target_hint": "..."}
+- schedule_management: {"action": "add/update/delete/query/complete", "date_hint": "...", "content_hint": "..."}
+- note_taking: {"action": "start/stop", "topic_hint": "..."}
+- daily_diary: {"action": "add/modify", "section": "diet/exercise/sleep/activity/thought/weekly_summary", "content_hint": "..."}
+
+Choose the SINGLE best match. When uncertain, prefer the more specific action over normal_chat.''';
 
   @override
   Future<AgentResult> execute(AgentInput input) async {
@@ -116,6 +121,8 @@ For note_taking, extract: {"action": "start/continue/stop", "topic_hint": "..."}
         return UserIntent.profileUpdate;
       case 'note_taking':
         return UserIntent.noteTaking;
+      case 'daily_diary':
+        return UserIntent.dailyDiary;
       default:
         return UserIntent.normalChat;
     }

@@ -117,6 +117,9 @@ class KnowledgeBaseAgent extends BaseAgent {
       final dir = Directory(dirPath);
       if (!await dir.exists()) continue;
 
+      // For profile directory, include ALL files (they're small and few)
+      final isProfileDir = dirSuffix == 'profile';
+
       await for (final entity in dir.list(recursive: true)) {
         if (entity is! File) continue;
         final ext = p.extension(entity.path).toLowerCase();
@@ -124,6 +127,12 @@ class KnowledgeBaseAgent extends BaseAgent {
 
         // Limit total files scanned to prevent freezing
         if (candidates.length >= 200) break;
+
+        if (isProfileDir) {
+          // Profile files are always relevant when profile dir is targeted
+          candidates.add(_FileCandidate(entity.path, 10.0));
+          continue;
+        }
 
         // Score file by name and content match
         final fileName = p.basename(entity.path).toLowerCase();
@@ -195,6 +204,14 @@ class KnowledgeBaseAgent extends BaseAgent {
         systemPrompt:
             'You help locate files in a personal knowledge base. Given the user query and the available directories/files, '
             'determine which keywords to search for and which directories to look in.\n\n'
+            'Known directory descriptions:\n'
+            '- profile/: User personal info files (interests, skills, personality, goals, basic_info, etc.)\n'
+            '- notes/: User notes and knowledge files\n'
+            '- schedules/: Daily schedule markdown files\n'
+            '- daily/: Daily diary entries\n'
+            '- files/: Saved files organized by category\n\n'
+            'For queries about the user themselves (interests, skills, personality, goals, background, etc.), '
+            'ALWAYS include "profile" in directories.\n\n'
             'Respond ONLY with JSON (no markdown):\n'
             '{"keywords": ["keyword1", "keyword2"], "directories": ["dir1", "dir2", ""]}\n\n'
             'Use empty string "" to include the root directory. Extract 2-5 meaningful search keywords from the query.',

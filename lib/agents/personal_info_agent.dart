@@ -18,15 +18,233 @@ class PersonalInfoAgent extends BaseAgent {
 
   static const _profileDir = 'profile';
   static const _profileFiles = {
-    'basic_info.md': 'Basic Info (name, age, gender, occupation, education)',
-    'personality.md': 'Personality traits, MBTI, values, beliefs',
-    'interests.md': 'Hobbies, interests, preferences',
-    'skills.md': 'Skills, abilities, expertise, resources',
-    'experiences.md': 'Life experiences, memories, milestones',
-    'health.md': 'Health status, habits, fitness',
-    'goals.md': 'Goals, plans, aspirations',
-    'relationships.md': 'Relationships, social connections',
+    'basic_info.md': 'Basic Info (name, age, gender, occupation, education, location, contact)',
+    'personality.md': 'Personality traits, MBTI, values, beliefs, emotional patterns',
+    'interests.md': 'Hobbies, interests, favorite topics, entertainment preferences',
+    'skills.md': 'Skills, abilities, expertise, certifications, tools',
+    'experiences.md': 'Life experiences, memories, milestones, career history',
+    'health.md': 'Health status, conditions, diet preferences, fitness level, sleep patterns',
+    'goals.md': 'Short/long-term goals, plans, aspirations, OKRs',
+    'relationships.md': 'Family, friends, colleagues, social connections',
+    'preferences.md': 'Emotional style, aesthetics, communication style, comfort activities',
+    'work_style.md': 'Work habits, productivity methods, learning style, decision making',
   };
+
+  /// Default templates for profile files with [To be filled] slots
+  static const _profileTemplates = {
+    'basic_info.md': '''# Basic Info
+
+## Identity
+- **Name**: [To be filled]
+- **Age/Birthday**: [To be filled]
+- **Gender**: [To be filled]
+- **Location**: [To be filled]
+
+## Occupation
+- **Role**: [To be filled]
+- **Organization**: [To be filled]
+- **Field**: [To be filled]
+
+## Education
+- **Degree**: [To be filled]
+- **School**: [To be filled]
+- **Major**: [To be filled]
+
+## Contact
+- **Email**: [To be filled]
+- **Phone**: [To be filled]
+- **Social**: [To be filled]
+''',
+    'personality.md': '''# Personality
+
+## Traits
+- **MBTI**: [To be filled]
+- **Core Traits**: [To be filled]
+- **Strengths**: [To be filled]
+- **Weaknesses**: [To be filled]
+
+## Values & Beliefs
+- **Core Values**: [To be filled]
+- **Life Philosophy**: [To be filled]
+
+## Emotional Patterns
+- **Stress Triggers**: [To be filled]
+- **Comfort Activities**: [To be filled]
+- **Motivation Factors**: [To be filled]
+- **Decompression Methods**: [To be filled]
+''',
+    'interests.md': '''# Interests
+
+## Academic/Professional
+- [To be filled]
+
+## Hobbies
+- [To be filled]
+
+## Entertainment
+- **Music**: [To be filled]
+- **Movies/Shows**: [To be filled]
+- **Books**: [To be filled]
+- **Games**: [To be filled]
+
+## Topics of Interest
+- [To be filled]
+''',
+    'skills.md': '''# Skills
+
+## Technical Skills
+- [To be filled]
+
+## Languages
+- [To be filled]
+
+## Tools & Frameworks
+- [To be filled]
+
+## Soft Skills
+- [To be filled]
+
+## Certifications
+- [To be filled]
+''',
+    'experiences.md': '''# Experiences
+
+## Career History
+- [To be filled]
+
+## Education History
+- [To be filled]
+
+## Key Milestones
+- [To be filled]
+
+## Travel
+- [To be filled]
+
+## Memorable Events
+- [To be filled]
+''',
+    'health.md': '''# Health
+
+## General
+- **Overall Status**: [To be filled]
+- **Known Conditions**: [To be filled]
+- **Allergies**: [To be filled]
+
+## Diet
+- **Diet Type**: [To be filled]
+- **Food Preferences**: [To be filled]
+- **Food Restrictions**: [To be filled]
+
+## Exercise
+- **Fitness Level**: [To be filled]
+- **Regular Activities**: [To be filled]
+- **Exercise Frequency**: [To be filled]
+
+## Sleep
+- **Typical Bedtime**: [To be filled]
+- **Typical Wake Time**: [To be filled]
+- **Sleep Quality**: [To be filled]
+
+## Mental Health
+- **Stress Level**: [To be filled]
+- **Coping Strategies**: [To be filled]
+''',
+    'goals.md': '''# Goals
+
+## Short-term (This Month)
+- [To be filled]
+
+## Medium-term (This Year)
+- [To be filled]
+
+## Long-term (3-5 Years)
+- [To be filled]
+
+## Career Goals
+- [To be filled]
+
+## Personal Development
+- [To be filled]
+
+## Health & Fitness Goals
+- [To be filled]
+''',
+    'relationships.md': '''# Relationships
+
+## Family
+- [To be filled]
+
+## Close Friends
+- [To be filled]
+
+## Colleagues & Mentors
+- [To be filled]
+
+## Community
+- [To be filled]
+''',
+    'preferences.md': '''# Preferences
+
+## Communication Style
+- **Preferred Tone**: [To be filled]
+- **Preferred Language**: [To be filled]
+- **Response Detail**: [To be filled]
+
+## Aesthetic
+- **Color Preferences**: [To be filled]
+- **Design Style**: [To be filled]
+- **Fashion Style**: [To be filled]
+
+## Environment
+- **Workspace**: [To be filled]
+- **Temperature**: [To be filled]
+- **Noise Level**: [To be filled]
+
+## Sensory
+- **Favorite Scents**: [To be filled]
+- **Lighting**: [To be filled]
+''',
+    'work_style.md': '''# Work Style
+
+## Productivity
+- **Method**: [To be filled]
+- **Peak Hours**: [To be filled]
+- **Break Pattern**: [To be filled]
+
+## Decision Making
+- **Style**: [To be filled]
+- **Risk Tolerance**: [To be filled]
+
+## Learning
+- **Learning Style**: [To be filled]
+- **Preferred Format**: [To be filled]
+- **Retention Method**: [To be filled]
+
+## Planning
+- **Planning Horizon**: [To be filled]
+- **Priority Framework**: [To be filled]
+- **Goal Setting**: [To be filled]
+
+## Collaboration
+- **Team vs Solo**: [To be filled]
+- **Meeting Preference**: [To be filled]
+- **Feedback Style**: [To be filled]
+''',
+  };
+
+  /// Ensure profile directory has template files (called on init)
+  static Future<void> ensureProfileTemplates(String storagePath) async {
+    final profilePath = p.join(storagePath, _profileDir);
+    await Directory(profilePath).create(recursive: true);
+
+    for (final entry in _profileTemplates.entries) {
+      final file = File(p.join(profilePath, entry.key));
+      if (!await file.exists()) {
+        await file.writeAsString(entry.value);
+      }
+    }
+  }
 
   @override
   Future<AgentResult> execute(AgentInput input) async {

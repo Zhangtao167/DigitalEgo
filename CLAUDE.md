@@ -33,9 +33,11 @@ lib/
 │   ├── knowledge_agent.dart    # Knowledge base QA (search files as context)
 │   ├── notes_agent.dart        # Auto notes from conversation
 │   ├── personal_info_agent.dart # Auto-update profile (empty response guard)
-│   └── web_search_agent.dart   # Web search via Kimi tools or prompt-based
+│   ├── web_search_agent.dart   # Web search via Kimi tools or prompt-based
+│   └── daily_diary_agent.dart  # Daily diary with Vision API photo recognition
 ├── services/
-│   └── llm_service.dart   # LLM API wrapper (text + multi-modal, 60s timeout)
+│   ├── llm_service.dart   # LLM API wrapper (text + multi-modal, 60s timeout)
+│   └── pdf_generator.dart # Travel diary PDF generation (CJK support)
 ```
 
 ## Key Features Implemented
@@ -77,6 +79,31 @@ lib/
 36. ChatProvider session switch race condition guard
 37. PersonalInfoAgent enhanced no-op detection (common "no update" phrases)
 38. Attachment file size limit (20MB max, with SnackBar warning)
+39. DailyDiaryAgent: daily diary with photo recognition (meal/exercise/sleep tracking)
+40. Image messages route to diary agent when diary intent detected (recognizeIntent pre-check)
+41. Daily directory structure ({storagePath}/daily/{YYYY-MM-DD}/diary.md)
+42. Voice input via speech_to_text (mic button in chat input bar, 30s listen, dictation mode)
+43. Audio recording via record package (attachment menu, .m4a format, red recording indicator)
+44. Multi-modal vision: per-provider auto model switching (Moonshot→vision-preview, OpenAI→gpt-4o, Gemini/Claude native, DeepSeek=unsupported)
+45. AgentRouter pre-intent PDF detection (PDF attachments bypass intent recognition → AdvancedScheduleAgent)
+46. IntentAgent enhanced disambiguation (PDF+会议/日程 → schedule_management)
+47. Image messages: direct multi-modal vision (no pre-intent — saves API call, vision model sees image for smarter decisions)
+48. Multi-modal action tags: [DIARY_ENTRY], [SCHEDULE_DATA], [FILE_SAVE] — vision model detects actions from image content
+49. Post-process schedule/file-save from image tags (async write to schedule files, copy images to files/)
+48. Enhanced file preview: image zoom/pan (InteractiveViewer), PDF text extraction, media info display
+49. iOS camera/photo permissions (NSCameraUsageDescription, NSPhotoLibraryUsageDescription)
+50. Token usage monitoring in Settings (prompt/completion/total tokens, API call count, persistent, reset)
+51. KnowledgeAgent profile search fix: action space intent routing + profile dir loads all files unconditionally
+52. Diary diet table format: markdown tables for meal entries (| Time | Description | Photo |)
+53. Multi-modal response file paths: clickable paths after diary/schedule/file-save operations
+54. Chat modes: Daily (default) + Recording (trip recording with organized media storage)
+55. Recording session: auto-copies images/audio to recordings/{tripName}/{photos,audio,files}/
+56. Travel diary PDF generation: "生成旅行日记" triggers PDF export with embedded images (pdf package, system CJK fonts)
+57. Weekly diary summary: "本周总结"/"weekly summary" aggregates week's diet/exercise/sleep, LLM generates health advice, saves to daily/weekly/YYYY-WXX.md
+58. Diary sync persistence: _processMultiModalResponse awaits diary file write before showing success message (fixes fire-and-forget bug)
+59. Clickable file paths + directory navigation: full relative paths in ActionChips, onTapLink for markdown URLs, _DirectoryViewerScreen for folder browsing
+60. File editing in browser: _FileViewerScreen (chat + profile) converted to StatefulWidget with edit/save/cancel toggle (MarkdownBody ↔ TextField)
+61. Schedule detail screen: tappable schedule cards → _ScheduleDetailScreen with view/edit/delete (title, time picker, location, description)
 
 ## Development Rules
 1. Analysis reports in Chinese, code/comments in English
@@ -91,7 +118,12 @@ lib/
 ## Build & Run
 ```bash
 # Sync source to build path (avoid Chinese path Xcode CodeSign issue)
+# Sync lib/, test/, integration_test/, pubspec.yaml, Info.plist
 rsync -av --delete --exclude='.git' --exclude='build' --exclude='.dart_tool' --exclude='ios/Pods' --exclude='ios/Podfile.lock' --exclude='.idea' "SOURCE/lib/" ~/Projects/DigitalEgo/lib/
+rsync -av --delete "SOURCE/test/" ~/Projects/DigitalEgo/test/
+rsync -av --delete "SOURCE/integration_test/" ~/Projects/DigitalEgo/integration_test/
+cp "SOURCE/pubspec.yaml" ~/Projects/DigitalEgo/pubspec.yaml
+cp "SOURCE/ios/Runner/Info.plist" ~/Projects/DigitalEgo/ios/Runner/Info.plist
 
 # Analyze
 cd ~/Projects/DigitalEgo && flutter analyze
@@ -106,12 +138,14 @@ cd ~/Projects/DigitalEgo && flutter test integration_test/extended_test.dart -d 
 ```
 
 ## Testing
+- **test/feature_test.dart**: Automated feature verification (131 checks) — intent recognition (action space), knowledge search, multi-turn context, PDF schedule parsing, diary system, schedule CRUD, vision model selection (18 checks), real Moonshot vision API test, multi-modal action tag extraction (16 checks), improved intent recognition (5 scenarios), vision+diary tag detection, action space personal queries (4 checks), diary table format (7 checks), session mode serialization (6 checks), travel diary request detection (5 checks), weekly summary detection & week number (9 checks). Run: `dart run test/feature_test.dart`
 - **integration_test/app_test.dart**: Single walkthrough (page nav, profile tabs, settings, chat input, schedule nav)
 - **integration_test/full_test.dart**: Full walkthrough with API call (nav, Chinese chat + LLM response, drawer, schedule add)
 - **integration_test/extended_test.dart**: Extended walkthrough (profile, settings details, schedule nav, chat + cancel)
 - **test/quick_api_test.dart**: Direct Kimi API connectivity test
 - Tests use single-testWidgets pattern to avoid Flutter integration test state leak
-- All tests passing as of Feb 2026
+- All tests passing as of Feb 2026 (feature_test 131/131, E2E 3/3)
+- PDF E2E verified: read_pdf_text extracts Chinese PDF → LLM analyzes → schedule files created
 
 ## Known Issues
 - OneDrive path contains Chinese chars (西湖大学) which breaks Xcode CodeSign

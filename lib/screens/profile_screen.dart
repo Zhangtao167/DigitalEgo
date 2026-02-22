@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:provider/provider.dart';
 import 'package:path/path.dart' as p;
+import 'package:read_pdf_text/read_pdf_text.dart';
 import '../providers/settings_provider.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -452,11 +453,26 @@ class _ProfileScreenState extends State<ProfileScreen>
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => Scaffold(
-            appBar: AppBar(title: Text(p.basename(file.path))),
-            body: Center(child: Image.file(file)),
-          ),
+          builder: (_) => _ImageViewerScreen(file: file),
         ),
+      );
+    } else if (ext == '.pdf') {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => _PdfViewerScreen(file: file),
+        ),
+      );
+    } else if (['.mp4', '.mov', '.avi', '.mp3', '.wav', '.m4a', '.aac'].contains(ext)) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => _MediaInfoScreen(file: file),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Cannot preview .$ext files')),
       );
     }
   }
@@ -565,41 +581,358 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 }
 
-class _FileViewerScreen extends StatelessWidget {
+class _FileViewerScreen extends StatefulWidget {
   final String filePath;
   const _FileViewerScreen({required this.filePath});
 
   @override
+  State<_FileViewerScreen> createState() => _FileViewerScreenState();
+}
+
+class _FileViewerScreenState extends State<_FileViewerScreen> {
+  bool _isEditing = false;
+  String _content = '';
+  bool _loading = true;
+  late TextEditingController _editController;
+
+  @override
+  void initState() {
+    super.initState();
+    _editController = TextEditingController();
+    _loadContent();
+  }
+
+  @override
+  void dispose() {
+    _editController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadContent() async {
+    try {
+      final content = await File(widget.filePath).readAsString();
+      if (mounted) {
+        setState(() {
+          _content = content;
+          _editController.text = content;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _content = 'Error: $e';
+          _loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _saveContent() async {
+    await File(widget.filePath).writeAsString(_editController.text);
+    if (mounted) {
+      setState(() {
+        _content = _editController.text;
+        _isEditing = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('File saved')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = p.extension(widget.filePath).toLowerCase();
+    final isEditable = ['.md', '.txt', '.json', '.csv'].contains(ext);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(p.basename(widget.filePath)),
+        actions: [
+          if (isEditable && !_isEditing)
+            IconButton(
+              icon: const Icon(Icons.edit),
+              tooltip: 'Edit',
+              onPressed: () => setState(() => _isEditing = true),
+            ),
+          if (_isEditing) ...[
+            IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: 'Cancel',
+              onPressed: () => setState(() {
+                _editController.text = _content;
+                _isEditing = false;
+              }),
+            ),
+            IconButton(
+              icon: const Icon(Icons.save),
+              tooltip: 'Save',
+              onPressed: _saveContent,
+            ),
+          ],
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _isEditing
+              ? Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: TextField(
+                    controller: _editController,
+                    maxLines: null,
+                    expands: true,
+                    textAlignVertical: TextAlignVertical.top,
+                    decoration: const InputDecoration(
+                      border: OutlineInputBorder(),
+                      hintText: 'Edit file content...',
+                    ),
+                    style: const TextStyle(
+                        fontFamily: 'monospace', fontSize: 14),
+                  ),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: ext == '.md'
+                      ? MarkdownBody(data: _content, selectable: true)
+                      : SelectableText(
+                          _content,
+                          style: const TextStyle(
+                              fontFamily: 'monospace', fontSize: 14),
+                        ),
+                ),
+    );
+  }
+}
+
+/// Image viewer with zoom/pan support
+class _ImageViewerScreen extends StatelessWidget {
+  final File file;
+  const _ImageViewerScreen({required this.file});
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(p.basename(filePath))),
-      body: FutureBuilder<String>(
-        future: File(filePath).readAsString(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          }
-          final ext = p.extension(filePath).toLowerCase();
-          if (ext == '.md') {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: MarkdownBody(
-                data: snapshot.data ?? '',
-                selectable: true,
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        title: Text(p.basename(file.path)),
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+      ),
+      body: Center(
+        child: InteractiveViewer(
+          minScale: 0.5,
+          maxScale: 5.0,
+          child: Image.file(
+            file,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.broken_image, size: 64, color: Colors.white54),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Failed to load image',
+                      style: TextStyle(color: Colors.white54),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// PDF viewer using read_pdf_text for text extraction
+class _PdfViewerScreen extends StatefulWidget {
+  final File file;
+  const _PdfViewerScreen({required this.file});
+
+  @override
+  State<_PdfViewerScreen> createState() => _PdfViewerScreenState();
+}
+
+class _PdfViewerScreenState extends State<_PdfViewerScreen> {
+  List<String>? _pages;
+  String? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _extractText();
+  }
+
+  Future<void> _extractText() async {
+    try {
+      final pages = await ReadPdfText.getPDFtextPaginated(widget.file.path);
+      if (mounted) {
+        setState(() {
+          _pages = pages;
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      // Fallback to single text extraction
+      try {
+        final text = await ReadPdfText.getPDFtext(widget.file.path);
+        if (mounted) {
+          setState(() {
+            _pages = text.isNotEmpty ? [text] : [];
+            _loading = false;
+          });
+        }
+      } catch (e2) {
+        if (mounted) {
+          setState(() {
+            _error = 'Could not extract text from PDF.\nThe file may be image-based or corrupted.';
+            _loading = false;
+          });
+        }
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(p.basename(widget.file.path)),
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.picture_as_pdf, size: 64, color: Colors.red),
+                        const SizedBox(height: 16),
+                        Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : _pages != null && _pages!.isEmpty
+                  ? const Center(child: Text('No text content found in PDF.'))
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _pages!.length,
+                      itemBuilder: (context, index) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_pages!.length > 1)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Text(
+                                  'Page ${index + 1} / ${_pages!.length}',
+                                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                                        color: Theme.of(context).colorScheme.primary,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                ),
+                              ),
+                            SelectableText(
+                              _pages![index],
+                              style: const TextStyle(fontSize: 14, height: 1.6),
+                            ),
+                            if (index < _pages!.length - 1)
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 16),
+                                child: Divider(thickness: 2),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
+    );
+  }
+}
+
+/// Media info screen for video/audio files
+class _MediaInfoScreen extends StatelessWidget {
+  final File file;
+  const _MediaInfoScreen({required this.file});
+
+  String _getMediaType(String ext) {
+    if (['.mp4', '.mov', '.avi'].contains(ext)) return 'Video';
+    if (['.mp3', '.wav', '.m4a', '.aac'].contains(ext)) return 'Audio';
+    return 'Media';
+  }
+
+  IconData _getMediaIcon(String ext) {
+    if (['.mp4', '.mov', '.avi'].contains(ext)) return Icons.videocam;
+    if (['.mp3', '.wav', '.m4a', '.aac'].contains(ext)) return Icons.audiotrack;
+    return Icons.insert_drive_file;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = p.basename(file.path);
+    final ext = p.extension(name).toLowerCase();
+    final mediaType = _getMediaType(ext);
+    final icon = _getMediaIcon(ext);
+
+    return Scaffold(
+      appBar: AppBar(title: Text(name)),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 80, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(height: 24),
+              Text(
+                name,
+                style: Theme.of(context).textTheme.titleMedium,
+                textAlign: TextAlign.center,
               ),
-            );
-          }
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: SelectableText(
-              snapshot.data ?? '',
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 14),
-            ),
-          );
-        },
+              const SizedBox(height: 8),
+              FutureBuilder<int>(
+                future: file.length(),
+                builder: (context, snapshot) {
+                  if (!snapshot.hasData) return const SizedBox.shrink();
+                  final bytes = snapshot.data!;
+                  String size;
+                  if (bytes < 1024) {
+                    size = '$bytes B';
+                  } else if (bytes < 1024 * 1024) {
+                    size = '${(bytes / 1024).toStringAsFixed(1)} KB';
+                  } else {
+                    size = '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+                  }
+                  return Text(
+                    '$mediaType file  |  ${ext.substring(1).toUpperCase()}  |  $size',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.outline,
+                        ),
+                  );
+                },
+              ),
+              const SizedBox(height: 32),
+              Text(
+                'In-app $mediaType playback is not yet supported.\nFile is saved at the path above.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

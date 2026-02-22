@@ -56,13 +56,27 @@ class ApiConfig {
 class SettingsProvider extends ChangeNotifier {
   static const _storagePathKey = 'storage_path';
   static const _apiConfigsKey = 'api_configs';
+  static const _tokenPromptKey = 'token_prompt_total';
+  static const _tokenCompletionKey = 'token_completion_total';
+  static const _tokenTotalKey = 'token_total';
+  static const _tokenCallCountKey = 'token_call_count';
 
   SharedPreferences? _prefs;
   String _storagePath = '';
   List<ApiConfig> _apiConfigs = [];
 
+  // Token usage tracking
+  int _totalPromptTokens = 0;
+  int _totalCompletionTokens = 0;
+  int _totalTokens = 0;
+  int _apiCallCount = 0;
+
   String get storagePath => _storagePath;
   List<ApiConfig> get apiConfigs => List.unmodifiable(_apiConfigs);
+  int get totalPromptTokens => _totalPromptTokens;
+  int get totalCompletionTokens => _totalCompletionTokens;
+  int get totalTokens => _totalTokens;
+  int get apiCallCount => _apiCallCount;
   ApiConfig? get activeApiConfig {
     try {
       return _apiConfigs.firstWhere((c) => c.isActive);
@@ -85,6 +99,12 @@ class SettingsProvider extends ChangeNotifier {
       final List<dynamic> list = jsonDecode(configsJson);
       _apiConfigs = list.map((e) => ApiConfig.fromJson(e)).toList();
     }
+
+    // Load token usage data
+    _totalPromptTokens = _prefs?.getInt(_tokenPromptKey) ?? 0;
+    _totalCompletionTokens = _prefs?.getInt(_tokenCompletionKey) ?? 0;
+    _totalTokens = _prefs?.getInt(_tokenTotalKey) ?? 0;
+    _apiCallCount = _prefs?.getInt(_tokenCallCountKey) ?? 0;
 
     // Add default Kimi config if no configs exist
     if (_apiConfigs.isEmpty) {
@@ -163,6 +183,36 @@ class SettingsProvider extends ChangeNotifier {
       config.isActive = config.id == id;
     }
     await _saveApiConfigs();
+    notifyListeners();
+  }
+
+  /// Add token usage from an API call
+  Future<void> addTokenUsage({
+    required int promptTokens,
+    required int completionTokens,
+    required int totalTokens,
+  }) async {
+    _totalPromptTokens += promptTokens;
+    _totalCompletionTokens += completionTokens;
+    _totalTokens += totalTokens;
+    _apiCallCount++;
+    await _prefs?.setInt(_tokenPromptKey, _totalPromptTokens);
+    await _prefs?.setInt(_tokenCompletionKey, _totalCompletionTokens);
+    await _prefs?.setInt(_tokenTotalKey, _totalTokens);
+    await _prefs?.setInt(_tokenCallCountKey, _apiCallCount);
+    notifyListeners();
+  }
+
+  /// Reset token usage counters
+  Future<void> resetTokenUsage() async {
+    _totalPromptTokens = 0;
+    _totalCompletionTokens = 0;
+    _totalTokens = 0;
+    _apiCallCount = 0;
+    await _prefs?.setInt(_tokenPromptKey, 0);
+    await _prefs?.setInt(_tokenCompletionKey, 0);
+    await _prefs?.setInt(_tokenTotalKey, 0);
+    await _prefs?.setInt(_tokenCallCountKey, 0);
     notifyListeners();
   }
 }

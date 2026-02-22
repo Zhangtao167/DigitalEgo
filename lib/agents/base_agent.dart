@@ -50,6 +50,7 @@ enum AgentActionType {
   profileUpdate,
   noteCreate,
   noteUpdate,
+  diaryUpdate,
 }
 
 class AgentAction {
@@ -75,6 +76,7 @@ enum UserIntent {
   scheduleManagement,
   profileUpdate,
   noteTaking,
+  dailyDiary,
   unknown,
 }
 

@@ -36,7 +36,18 @@
       "mcp__context7__query-docs",
       "Bash(ps:*)",
       "Bash(flutter pub add:*)",
-      "Bash(flutter test:*)"
+      "Bash(flutter test:*)",
+      "Bash(wc:*)",
+      "Bash(brew install:*)",
+      "Bash(pdftotext:*)",
+      "Bash(security find-identity:*)",
+      "Bash(security find-certificate:*)",
+      "Bash(openssl x509:*)",
+      "Bash(grep:*)",
+      "Bash(curl:*)",
+      "Bash(SOURCE=\"/Users/zhangtao/Library/CloudStorage/OneDrive-西湖大学/Obsidian/project2026/DigitalEgo\")",
+      "Bash(pod install)",
+      "Bash(flutter devices:*)"
     ]
   }
 }

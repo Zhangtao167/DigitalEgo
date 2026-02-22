@@ -46,6 +46,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _buildActiveModelSelector(context, settings),
               const SizedBox(height: 24),
 
+              // Token Usage Section
+              _buildSectionHeader(context, 'Token Usage'),
+              _buildTokenUsageCard(context, settings),
+              const SizedBox(height: 24),
+
               // About Section
               _buildSectionHeader(context, 'About'),
               ListTile(
@@ -192,6 +197,82 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Icons.check_circle,
           color: Theme.of(context).colorScheme.primary,
         ),
+      ),
+    );
+  }
+
+  Widget _buildTokenUsageCard(BuildContext context, SettingsProvider settings) {
+    String formatNumber(int n) {
+      if (n >= 1000000) return '${(n / 1000000).toStringAsFixed(1)}M';
+      if (n >= 1000) return '${(n / 1000).toStringAsFixed(1)}K';
+      return n.toString();
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.token_outlined, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 12),
+                Text('API Usage Statistics',
+                    style: Theme.of(context).textTheme.titleSmall),
+                const Spacer(),
+                TextButton.icon(
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text('Reset'),
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Reset Token Usage'),
+                        content: const Text('Reset all token usage counters to zero?'),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton(
+                            onPressed: () {
+                              settings.resetTokenUsage();
+                              Navigator.pop(ctx);
+                            },
+                            child: const Text('Reset'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
+            const Divider(),
+            _buildUsageRow(context, 'API Calls', settings.apiCallCount.toString()),
+            _buildUsageRow(context, 'Prompt Tokens', formatNumber(settings.totalPromptTokens)),
+            _buildUsageRow(context, 'Completion Tokens', formatNumber(settings.totalCompletionTokens)),
+            _buildUsageRow(context, 'Total Tokens', formatNumber(settings.totalTokens)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUsageRow(BuildContext context, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: Theme.of(context).textTheme.bodyMedium),
+          Text(value,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'monospace',
+                  )),
+        ],
       ),
     );
   }

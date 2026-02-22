@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/schedule_provider.dart';
 import 'chat_screen.dart';
 import 'schedule_screen.dart';
 import 'profile_screen.dart';
@@ -34,6 +36,10 @@ class _HomeScreenState extends State<HomeScreen> {
           setState(() {
             _currentIndex = index;
           });
+          // Refresh schedule when switching to Schedule tab
+          if (index == 1) {
+            context.read<ScheduleProvider>().refreshCurrentSchedule();
+          }
         },
         destinations: const [
           NavigationDestination(

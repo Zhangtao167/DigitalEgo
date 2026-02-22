@@ -34,9 +34,19 @@ dependencies:
   intl: ^0.20.2
   # PDF text extraction
   read_pdf_text: ^0.3.1
+  # Speech to text
+  speech_to_text: ^7.3.0
+  # Audio recording
+  record: ^6.2.0
+  # PDF generation
+  pdf: ^3.11.1
+  # URL launcher
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:
+    sdk: flutter
+  integration_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   json_serializable: ^6.9.4

@@ -49,6 +49,14 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Digital Ego uses speech recognition to convert your voice to text for chat input.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Digital Ego needs camera access to take photos for diary entries and chat.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Digital Ego needs photo library access to select images for diary entries and chat.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Digital Ego needs microphone access for voice input and audio recording.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

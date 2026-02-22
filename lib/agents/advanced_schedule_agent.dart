@@ -142,11 +142,12 @@ PDF CONTENT:
 $truncatedPdf
 
 INSTRUCTIONS:
-1. Extract all events/sessions from the PDF with their times, locations, and topics.
+1. Extract events/sessions from the PDF, strictly using ONLY the information explicitly stated in the PDF.
 2. Match events to the user's interests, skills, and goals from their profile.
 3. Create a prioritized schedule that avoids conflicts with existing items.
 4. For each recommended event, explain briefly why it's relevant.
-5. Include practical details: exact time, room/location, topic/speaker.
+5. CRITICAL: Only fill in fields that have clear, explicit data in the PDF. If time, location, or end_time is NOT explicitly mentioned in the PDF, use empty string "". NEVER guess or fabricate information.
+6. Use the exact time format from the PDF (e.g. "9:00", "14:00-14:20"). If a time range is given, put start time in "time" and end time in "end_time".
 
 Respond with a JSON object (no markdown code blocks):
 {
@@ -155,10 +156,10 @@ Respond with a JSON object (no markdown code blocks):
     {
       "date": "YYYY-MM-DD",
       "time": "HH:MM",
-      "end_time": "HH:MM",
-      "title": "<event title>",
-      "location": "<room/venue>",
-      "description": "<why this is relevant + details>",
+      "end_time": "HH:MM or empty string if unknown",
+      "title": "<event title, use original language from PDF>",
+      "location": "<room/venue from PDF, or empty string if not mentioned>",
+      "description": "<why this is relevant + speaker name if available>",
       "priority": "<high|medium|low>"
     }
   ],
